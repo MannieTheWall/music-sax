@@ -116,6 +116,7 @@ export function parse(text, { mode = 'concert', sa = 'G' } = {}) {
     const body = hold ? token.slice(0, -1) : token;
     const where = { token, index, start, end };
     let midi;
+    let octaveGiven = false;
     if (mode === 'sargam') {
       const off = SARGAM_OFFSETS[body.replace('’', "'")];
       if (off === undefined) {
@@ -131,9 +132,10 @@ export function parse(text, { mode = 'concert', sa = 'G' } = {}) {
         throw new ParseError(`Could not read "${token}" (note ${index + 1}). Use letters like G, F#, Bb.`, where);
       }
       const p = LETTER_PC[m[1].toUpperCase()] + accidental(m[2]);
-      midi = m[3] !== undefined ? 12 * (Number(m[3]) + 1) + p : nearest(prev, pc(p));
+      octaveGiven = m[3] !== undefined;
+      midi = octaveGiven ? 12 * (Number(m[3]) + 1) + p : nearest(prev, pc(p));
     }
-    notes.push({ midi, hold, token, start, end });
+    notes.push({ midi, hold, octaveGiven, token, start, end });
     prev = midi;
   });
   return notes;
@@ -189,10 +191,12 @@ export const sargam = (midi) => SARGAM_NAMES[pc(midi - CHART_SA)];
  * The two key choices for a melody (source pitches from parse):
  * exact = alto transposition of concert input, or the notes as typed for
  * alto/sargam input; easy = the shift with fewest notes off the G-major
- * chart, preferring the smallest shift.
+ * chart, preferring the smallest shift. With keepOctaves (alto letters
+ * typed with octave numbers), the notes as typed are not moved.
  */
-export function keyOptions(sourceMidis, mode = 'concert') {
+export function keyOptions(sourceMidis, mode = 'concert', { keepOctaves = false } = {}) {
   const make = (k) => {
+    if (k === 0 && keepOctaves) return { k, notes: [...sourceMidis], offChart: countOffChart(sourceMidis) };
     const { notes } = placeOctave(sourceMidis.map((n) => n + k));
     return { k, notes, offChart: countOffChart(notes) };
   };
@@ -210,17 +214,23 @@ export function keyOptions(sourceMidis, mode = 'concert') {
   return { exact, easy };
 }
 
+/** Concert letters default to the easiest key; alto letters and sargam to the notes as typed. */
+export const defaultChoice = (mode) => (mode === 'concert' ? 'easy' : 'exact');
+
 /**
  * Everything the sheet shows, from a song ({notes, lyrics, mode, sa}) and the
  * view settings ({choice: 'easy'|'exact', octave: whole octaves up/down}).
- * Throws ParseError for unreadable notes.
+ * The default choice is 'easy' for concert input and 'exact' (as typed) for
+ * alto letters and sargam. Throws ParseError for unreadable notes.
  */
-export function buildSheet(song, { choice = 'easy', octave = 0 } = {}) {
+export function buildSheet(song, { choice, octave = 0 } = {}) {
   const { notes: text = '', lyrics = '', mode = 'concert', sa = 'G' } = song;
+  choice ??= defaultChoice(mode);
   const parsed = parse(text, { mode, sa });
   const words = String(lyrics).trim() ? String(lyrics).trim().split(/\s+/) : [];
   if (!parsed.length) return { notes: [], options: null, summary: null };
-  const options = keyOptions(parsed.map((n) => n.midi), mode);
+  const keepOctaves = mode === 'alto' && parsed.every((n) => n.octaveGiven);
+  const options = keyOptions(parsed.map((n) => n.midi), mode, { keepOctaves });
   const pick = options[choice] ?? options.easy;
   const notes = pick.notes.map((m, i) => {
     const midi = m + 12 * octave;
@@ -230,7 +240,7 @@ export function buildSheet(song, { choice = 'easy', octave = 0 } = {}) {
       hold: parsed[i].hold,
       fingering: fingering(midi),
       sargam: sargam(midi),
-      lyric: words[i] ?? '',
+      lyric: words[i] === '-' ? '' : words[i] ?? '', // "-" leaves a note without a word
       sounding: midi - ALTO_SHIFT,
     };
   });

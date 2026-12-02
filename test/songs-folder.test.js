@@ -9,9 +9,9 @@ import { readSongsFolder, SONGS_PATH } from '../scripts/songs-index.js';
 import { parseIndex, songFileText } from '../js/library.js';
 import { buildSheet } from '../js/music.js';
 
-describe('songs/ folder', () => {
-  const folder = readSongsFolder();
+const folder = readSongsFolder();
 
+describe('songs/ folder', () => {
   test('every song file is valid, readable and has a unique title', () => {
     assert.deepEqual(folder.problems, []);
   });
@@ -25,6 +25,59 @@ describe('songs/ folder', () => {
     const entry = folder.songs.find((s) => s.song.title === 'We Will Rock You');
     assert.ok(entry);
     assert.equal(buildSheet(entry.song).notes.map((n) => n.name).join(' '), 'G F♯ E D E E');
+  });
+});
+
+describe('Ae Watan (from the hand-written sheet, alto letters)', () => {
+  // [lyric group, written notes] as on the sheet; each word goes under the
+  // first note of its group.
+  const groups = [
+    ['Har', 'C5'], ['Karam', 'C5 C5'], ['Apna', 'C5 D5 C5 D5'], ['Karenge', 'B4 A4 A4'],
+    ['Ae', 'D5'], ['Watan', 'B4 A4'], ['Tere', 'G4 F4 G4'], ['Liye', 'F4 E4'],
+    ['Dil', 'C5 B4'], ['Diya', 'A4 G4 A4'], ['Hai', 'A4'],
+    ['Jaan', 'G4'], ['Bhi', 'F4'], ['Denge', 'E4 G4 F4 E4 D4'],
+    ['Ae', 'D5 B4'], ['Watan', 'D5 G4'], ['Tere', 'G4 F4 A4'], ['Liye', 'G4 F4 E4'],
+    ['Dil', 'C5 B4'], ['Diya', 'A4 G4 A4'], ['Hai', 'A4'],
+  ];
+  const expected = groups.flatMap(([word, notes]) =>
+    notes.split(' ').map((n, i) => ({ note: n, lyric: i === 0 ? word : '' })));
+  // Six main keys for each written letter (spec chart); only D5 needs the octave key.
+  const KEYS = { D: '111111', E: '111110', F: '111100', G: '111000', A: '110000', B: '100000', C: '010000' };
+
+  const entry = folder.songs.find((s) => s.song.title === 'Ae Watan');
+  const sheet = entry && buildSheet(entry.song);
+
+  test('is in songs/ as alto letters', () => {
+    assert.ok(entry, 'songs/ae-watan.json missing');
+    assert.equal(entry.file, 'ae-watan.json');
+    assert.equal(entry.song.mode, 'alto');
+  });
+
+  test('notes match the sheet, as typed, with no transposition', () => {
+    assert.equal(sheet.notes.length, 47);
+    assert.deepEqual(sheet.notes.map((n) => n.name + (Math.floor(n.midi / 12) - 1)), expected.map((e) => e.note));
+  });
+
+  test('fingerings match the chart, octave key only on high D', () => {
+    sheet.notes.forEach((n, i) => {
+      const note = expected[i].note;
+      assert.equal(n.fingering.keys, KEYS[note[0]], `note ${i + 1} ${note}`);
+      assert.equal(n.fingering.octave, note === 'D5', `octave key, note ${i + 1} ${note}`);
+      assert.equal(n.fingering.extra, '', `extra key, note ${i + 1} ${note}`);
+      assert.equal(n.fingering.zone, 'main');
+    });
+    // two in "Apna", one in the first "Ae", two in the second "Ae Watan"
+    assert.equal(sheet.notes.filter((n) => n.fingering.octave).length, 5);
+  });
+
+  test('each lyric word sits under the first note of its group', () => {
+    assert.deepEqual(sheet.notes.map((n) => n.lyric), expected.map((e) => e.lyric));
+    assert.equal(sheet.summary.lyricDiff, 0);
+  });
+
+  test('sargam with Sa = written G', () => {
+    assert.deepEqual(sheet.notes.slice(0, 10).map((n) => n.sargam),
+      ['Ma', 'Ma', 'Ma', 'Ma', 'Pa', 'Ma', 'Pa', 'Ga', 'Re', 'Re']);
   });
 });
 

@@ -1,6 +1,6 @@
 // Page wiring: reads the inputs, asks music.js for the sheet, draws it.
 
-import { buildSheet, noteName, NAMES, ParseError } from './music.js';
+import { buildSheet, defaultChoice, noteName, NAMES, ParseError } from './music.js';
 import {
   createStore, createSharedCache, exportLibrary, findConflicts, loadSharedSongs, mergeSongs,
   parseLibraryFile, songFileName, songFileText,
@@ -33,10 +33,8 @@ function currentSong() {
   };
 }
 
-// Concert letters default to the easiest key; alto letters and sargam were
-// typed for the horn already, so they default to the notes as typed.
 function resetView() {
-  view.choice = $('mode').value === 'concert' ? 'easy' : 'exact';
+  view.choice = defaultChoice($('mode').value);
   view.octave = 0;
 }
 
@@ -117,7 +115,7 @@ function render() {
     ['easy', 'Easiest on your chart', options.easy],
     ['exact', mode === 'concert' ? 'Exact transposition' : 'As typed', options.exact],
   ].map(([id, label, o]) => {
-    const fit = o.offChart ? `${plural(o.offChart, 'note')} ${o.offChart === 1 ? 'needs an extra key' : 'need extra keys'}` : 'every note on your chart';
+    const fit = o.offChart ? `${plural(o.offChart, 'note')} off your G-major chart` : 'every note on your chart';
     const record = id === 'exact' && mode === 'concert' ? ' · matches the record' : '';
     return `<button type="button" class="opt" data-c="${id}" aria-pressed="${view.choice === id}"><strong>${label}</strong><code>${o.notes.map((m) => noteName(m)).join(' ')}</code><small>${describeKey(o.k, mode)} · ${fit}${record}</small></button>`;
   }).join('');
@@ -130,7 +128,7 @@ function render() {
   }).join('');
 
   const bits = [`alto in E♭`, `first note sounds as concert ${noteName(sheet.notes[0].sounding)}`];
-  if (summary.offChart) bits.push(`${plural(summary.offChart, 'note')} with extra keys`);
+  if (summary.offChart) bits.push(`${plural(summary.offChart, 'note')} off the G-major chart`);
   if (summary.harder) bits.push(`${plural(summary.harder, 'note')} above C♯6 (harder)`);
   if (summary.outOfRange) bits.push(`${plural(summary.outOfRange, 'note')} out of range`);
   $('meta').textContent = bits.join(' · ');

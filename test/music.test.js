@@ -258,6 +258,20 @@ describe('songs', () => {
     assert.ok(s.notes.every((n) => !n.fingering.octave));
   });
 
+  test('"-" leaves a note without a lyric word', () => {
+    const s = buildSheet({ notes: 'G A B C', lyrics: 'Dil - Diya -' });
+    assert.deepEqual(s.notes.map((n) => n.lyric), ['Dil', '', 'Diya', '']);
+    assert.equal(s.summary.lyricDiff, 0);
+  });
+
+  test('alto letters with octave numbers stay as typed', () => {
+    const typed = buildSheet({ notes: 'D4 E4 F#4', mode: 'alto' });
+    assert.deepEqual(typed.notes.map((n) => n.midi), [m('D4'), m('E4'), m('F#4')]);
+    // without octave numbers the sheet is placed nearer the middle of the horn
+    const placed = buildSheet({ notes: 'D E F#', mode: 'alto' });
+    assert.deepEqual(placed.notes.map((n) => n.midi), [m('D5'), m('E5'), m('F#5')]);
+  });
+
   test('lyric count mismatch is reported', () => {
     assert.equal(buildSheet({ notes: 'G A B', lyrics: 'one two' }).summary.lyricDiff, -1);
   });
