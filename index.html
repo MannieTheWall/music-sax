@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sax Song Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Pacifico&display=swap" rel="stylesheet">
+<style>
+/* The printed practice sheet taped to the music stand: dashed box, letters
+   over dot diagrams, sargam underneath. White paper, black ink, brass accent.
+   Laptop: input column left, big sheet right. Phone: sheet first, then input. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f0efeb);--soft:light-dark(#5d5d5d,#a8a8a8);--panel:light-dark(#f3f3f1,#1d1d1d);--line:light-dark(#d6d6d2,#3a3a3a);--brass:light-dark(#a8741a,#e0ad4c);--brassbg:light-dark(#fbf1dc,#3a2c12);--ok:light-dark(#1f7a44,#5cc98a);--no:light-dark(#9a3a2a,#e98a76)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:800}
+.sub{color:var(--soft);margin:0 0 20px}
+.grid{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,360px) minmax(0,1fr);align-items:start}.side{grid-column:1;grid-row:1}.main{grid-column:2;grid-row:1}}
+button{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button:hover{opacity:.88}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.note{font-size:13px;color:var(--soft);margin:4px 0 0}
+.note.err{color:var(--no);font-weight:600}
+.step{background:var(--panel);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.step h2{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:baseline}
+.step h2 b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;flex:none}
+label{font-size:13px;font-weight:600;display:block;margin:8px 0 4px}
+input[type=text],select{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{width:100%;font:16px/1.4 ui-monospace,Menlo,monospace;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+textarea[aria-invalid=true]{border-color:var(--no)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row:has(> [hidden]){grid-template-columns:minmax(0,1fr)}
+[hidden]{display:none!important}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;height:auto;min-height:44px;font-weight:400}
+.opt[aria-pressed=true]{border-color:var(--brass);background:var(--brassbg)}
+.opt strong{display:block;font-size:15px}
+.opt code{font:600 14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.opt small{display:block;color:var(--soft);font-size:13px}
+.lib{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.lib li{display:flex;gap:6px;align-items:stretch}
+.lib .load{flex:1;text-align:left;background:var(--bg);color:var(--ink);border-color:var(--line);font-weight:600}
+.lib .load small{font-weight:400;color:var(--soft);margin-left:6px}
+.lib .del{background:transparent;color:var(--soft);border-color:var(--line);padding:0 12px}
+.lib .empty{color:var(--soft);font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.sheet{border:2.5px dashed var(--ink);border-radius:6px;padding:clamp(14px,2.5vw,28px)}
+.sheethead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sheethead h3{font:400 clamp(30px,4vw,42px)/1.1 Pacifico,cursive;margin:0;overflow-wrap:anywhere}
+.sheethead p{margin:0;color:var(--soft);font-size:14px}
+.ctrls{display:flex;gap:8px;flex-wrap:wrap}
+.cols{display:flex;flex-wrap:wrap;gap:4px 0;justify-content:flex-start}
+.col{width:clamp(64px,10vw,92px);text-align:center;padding:8px 2px 10px;border-radius:10px;transition:background .15s}
+.col.on{background:var(--brassbg)}
+.col .l{font-size:clamp(26px,3.4vw,38px);font-weight:400;line-height:1;height:1.1em;white-space:nowrap}
+.col.hold .l span{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+.col svg{width:100%;height:auto;display:block;margin:6px auto 4px;max-width:64px}
+.col .x{font-size:13px;color:var(--brass);font-weight:600;min-height:2.6em;line-height:1.25}
+.col.palm .x,.col.out .x{color:var(--no)}
+.col.out svg{opacity:.35}
+.col .sg{font-size:14px;letter-spacing:.04em;color:var(--soft)}
+.col .ly{font-size:15px;font-weight:600;margin-top:2px;min-height:1.4em;overflow-wrap:anywhere}
+.empty{color:var(--soft);padding:30px 0}
+.legend{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.why{margin-top:18px;font-size:15px;max-width:68ch}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.col{transition:none}}
+
+@page{size:A4;margin:12mm}
+@media print{
+  :root{color-scheme:light}
+  body{font-size:12pt}
+  .band{padding:0;max-width:none}
+  h1,.sub,.side,.ctrls,.why{display:none}
+  .grid{display:block}
+  .sheet{border-color:#000}
+  .col{width:21mm;break-inside:avoid}
+  .col.on{background:none}
+  .legend{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Song to sax sheet</h1>
+  <p class="sub">Type a song's notes and get a practice sheet for alto sax: letters, fingering dots, sargam and lyrics.</p>
+  <div class="grid">
+    <main class="main">
+      <div class="sheet" id="sheet">
+        <div class="sheethead">
+          <div><h3 id="sheettitle">Saxophone</h3><p id="meta"></p></div>
+          <div class="ctrls">
+            <button id="play" type="button">▶ Play</button>
+            <button class="ghost" id="down" type="button">Octave down</button>
+            <button class="ghost" id="up" type="button">Octave up</button>
+            <button class="ghost" id="print" type="button">Print</button>
+          </div>
+        </div>
+        <div class="cols" id="cols" aria-live="polite"></div>
+        <div class="legend">
+          <span>● closed &nbsp;○ open</span>
+          <span>Small dot at top left = octave key</span>
+          <span>Top three = left hand, bottom three = right hand</span>
+          <span>Underlined = hold for two beats</span>
+          <span>Sargam: Sa = written G</span>
+        </div>
+      </div>
+      <p class="why" id="why"></p>
+    </main>
+
+    <div class="side">
+      <section class="step">
+        <h2><b>1</b>Song</h2>
+        <label for="title">Title</label>
+        <input type="text" id="title" autocomplete="off">
+        <div class="row">
+          <div>
+            <label for="mode">Notes are written as</label>
+            <select id="mode">
+              <option value="concert">Concert letters (piano, guitar)</option>
+              <option value="alto">Alto sax letters</option>
+              <option value="sargam">Sargam</option>
+            </select>
+          </div>
+          <div id="sarow">
+            <label for="sa">Sa is (alto note)</label>
+            <select id="sa"></select>
+          </div>
+        </div>
+        <label for="notes" id="noteslabel">Notes. Add _ to hold a note.</label>
+        <textarea id="notes" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="err"></textarea>
+        <label for="lyrics">Lyric cue, one word per note</label>
+        <textarea id="lyrics" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <p class="note" id="err" role="status"></p>
+      </section>
+
+      <section class="step">
+        <h2><b>2</b>Pick a key for alto</h2>
+        <div class="opts" id="opts"></div>
+      </section>
+
+      <section class="step">
+        <h2><b>3</b>Song library</h2>
+        <ul class="lib" id="lib"></ul>
+        <div class="actions">
+          <button id="save" type="button">Save song</button>
+          <button class="ghost" id="new" type="button">New song</button>
+          <button class="ghost" id="export" type="button">Export</button>
+          <button class="ghost" id="import" type="button">Import</button>
+          <input type="file" id="importfile" accept=".json,application/json" class="sr" tabindex="-1" aria-hidden="true">
+        </div>
+        <p class="note" id="libmsg" role="status">Saved songs stay in this browser. Export a file to keep a copy or move them to another device.</p>
+      </section>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

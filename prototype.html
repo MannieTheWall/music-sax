@@ -1,0 +1,235 @@
+<title>Sax Song Sheet</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Pacifico&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday hobby, practice tool
+   IDEA the printed practice sheet taped to the music stand: dashed box, letters over dot diagrams, sargam underneath
+   PICTURE the rehearsal sheet itself, large, playing note lit in brass
+   COLOUR white paper, black ink, brass accent, pale grey panels
+   TYPE Pacifico for the sheet title (like the chart), Figtree for everything else
+   LAYOUT laptop: narrow pipeline column left, big sheet right; phone: search, sheet, then pipeline */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#f0efeb);--soft:light-dark(#5d5d5d,#a8a8a8);--panel:light-dark(#f3f3f1,#1d1d1d);--line:light-dark(#d6d6d2,#3a3a3a);--brass:light-dark(#a8741a,#e0ad4c);--brassbg:light-dark(#fbf1dc,#3a2c12);--ok:light-dark(#1f7a44,#5cc98a);--no:light-dark(#9a3a2a,#e98a76)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 6px;font-weight:800}
+.sub{color:var(--soft);margin:0 0 20px}
+.grid{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,340px) minmax(0,1fr);align-items:start}.side{grid-column:1;grid-row:1}.main{grid-column:2;grid-row:1}}
+.search{display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.search input{flex:1 1 220px;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid var(--ink);border-radius:10px;background:var(--bg);color:var(--ink)}
+button{font:inherit;font-weight:600;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}
+button:hover{opacity:.88}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.note{font-size:13px;color:var(--soft);margin:4px 0 0}
+.step{background:var(--panel);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+.step h2{font-size:15px;margin:0 0 8px;display:flex;gap:8px;align-items:baseline}
+.step h2 b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;flex:none}
+.src{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:14px;padding:8px 0;border-top:1px solid var(--line)}
+.src:first-of-type{border-top:0}
+.tag{font-size:13px;font-weight:600;white-space:nowrap}.tag.ok{color:var(--ok)}.tag.no{color:var(--no)}
+.src a{color:var(--ink)}
+.src span{grid-column:2;color:var(--soft);font-size:13px}
+label{font-size:13px;font-weight:600;display:block;margin:8px 0 4px}
+textarea{width:100%;font:15px/1.4 ui-monospace,Menlo,monospace;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;height:auto;min-height:44px;font-weight:400}
+.opt[aria-pressed=true]{border-color:var(--brass);background:var(--brassbg)}
+.opt strong{display:block;font-size:15px}
+.opt code{font:600 14px ui-monospace,Menlo,monospace}
+.opt small{display:block;color:var(--soft);font-size:13px}
+.sheet{border:2.5px dashed var(--ink);border-radius:6px;padding:clamp(14px,2.5vw,28px)}
+.sheethead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sheethead h3{font:400 clamp(30px,4vw,42px)/1.1 Pacifico,cursive;margin:0}
+.sheethead p{margin:0;color:var(--soft);font-size:14px}
+.ctrls{display:flex;gap:8px;flex-wrap:wrap}
+.cols{display:flex;flex-wrap:wrap;gap:4px 0;justify-content:flex-start}
+.col{width:clamp(64px,10vw,92px);text-align:center;padding:8px 2px 10px;border-radius:10px;transition:background .15s}
+.col.on{background:var(--brassbg)}
+.col .l{font-size:clamp(26px,3.4vw,38px);font-weight:400;line-height:1;height:1.1em;white-space:nowrap}
+.col svg{width:100%;height:auto;display:block;margin:6px auto 4px;max-width:64px}
+.col .x{font-size:13px;color:var(--brass);font-weight:600;min-height:2.6em;line-height:1.25}
+.col .sg{font-size:14px;letter-spacing:.04em;color:var(--soft);text-transform:uppercase}
+.col .ly{font-size:15px;font-weight:600;margin-top:2px;min-height:1.4em}
+.empty{color:var(--soft);padding:30px 0}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--soft);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.why{margin-top:18px;font-size:15px;max-width:68ch}
+@media(prefers-reduced-motion:reduce){.col{transition:none}}
+</style>
+
+<div class="band">
+  <h1>Song to sax sheet</h1>
+  <p class="sub">End-to-end mock-up for alto saxophone, tried on We Will Rock You.</p>
+  <div class="grid">
+    <div class="main">
+      <div class="sheet" id="sheet">
+        <div class="sheethead">
+          <div><h3>Saxophone</h3><p id="meta"></p></div>
+          <div class="ctrls">
+            <button id="play">▶ Play</button>
+            <button class="ghost" id="down">Octave down</button>
+            <button class="ghost" id="up">Octave up</button>
+          </div>
+        </div>
+        <div class="cols" id="cols"></div>
+        <div class="legend">
+          <span>● closed &nbsp;○ open</span>
+          <span>Small dot at top left = octave key</span>
+          <span>Top three = left hand, bottom three = right hand</span>
+        </div>
+      </div>
+      <p class="why" id="why"></p>
+    </div>
+
+    <div class="side">
+      <div class="step">
+        <h2><b>1</b>Name the song</h2>
+        <form class="search" id="sform">
+          <input id="song" value="We Will Rock You" aria-label="Song name">
+          <button>Find</button>
+        </form>
+        <p class="note" id="smsg">Search runs automatically in stage 3. These results come from a real search done by hand.</p>
+      </div>
+
+      <div class="step">
+        <h2><b>2</b>Sources found</h2>
+        <div class="src"><span class="tag ok">Used</span><a href="https://blog.richmond.edu/spring2020-mus114-01/?p=63">Univ. of Richmond music analysis</a><span>Chorus melody in letters: G F# E D E E</span></div>
+        <div class="src"><span class="tag no">Skipped</span><a href="https://tucuatro.com/song/we-will-rock-you/">Chord sheet</a><span>Chords only (G D C G Em), no melody</span></div>
+        <div class="src"><span class="tag no">Skipped</span><a href="https://www.musicnotes.com/sheetmusic/queen/we-will-rock-you/MN0144289">Musicnotes beginner notes</a><span>Paid sheet, not public</span></div>
+      </div>
+
+      <div class="step">
+        <h2><b>3</b>Melody read (concert pitch)</h2>
+        <label for="notes">Notes, as piano or guitar plays them. Add _ to hold a note.</label>
+        <textarea id="notes" rows="2" spellcheck="false">G F# E D E E_</textarea>
+        <label for="lyr">Lyric cue, one word per note</label>
+        <textarea id="lyr" rows="1" spellcheck="false">We will we will rock you</textarea>
+        <p class="note" id="err"></p>
+      </div>
+
+      <div class="step">
+        <h2><b>4</b>Pick a key for alto</h2>
+        <div class="opts" id="opts"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const GMAJ=new Set([7,9,11,0,2,4,6]);
+const SARGAM={7:'Sa',8:'re',9:'Re',10:'ga',11:'Ga',0:'Ma',1:'Ma’',2:'Pa',3:'dha',4:'Dha',5:'ni',6:'Ni'};
+// base fingerings, low register, [LH top..bottom, RH top..bottom], extra-key label
+const FING={2:['111111',''],3:['111111','+ E♭ key (R pinky)'],4:['111110',''],5:['111100',''],6:['111010','middle finger'],7:['111000',''],8:['111000','+ G♯ key (L pinky)'],9:['110000',''],10:['100000','bis key'],11:['100000',''],0:['010000',''],1:['000000','all open']};
+let state={choice:'easy',oct:0,playing:false};
+
+function parse(txt){
+  const out=[];let prev=null;
+  for(const t of txt.trim().split(/\s+/).filter(Boolean)){
+    const m=t.match(/^([A-Ga-g])([#b♯♭]?)(\d)?(_?)$/);
+    if(!m) throw new Error('Could not read "'+t+'". Use letters like G, F#, Bb.');
+    let pc=PC[m[1].toUpperCase()]+(/[#♯]/.test(m[2])?1:/[b♭]/.test(m[2])?-1:0);
+    pc=(pc+12)%12;let midi;
+    if(m[3]) midi=12*(+m[3]+1)+pc;
+    else if(prev==null) midi=60+pc+(pc<5?12:0);
+    else{midi=prev-((prev-pc)%12+12)%12;if(prev-midi>6) midi+=12;}
+    out.push({midi,hold:!!m[4]});prev=midi;
+  }
+  return out;
+}
+const awk=ns=>ns.filter(n=>!GMAJ.has(((n%12)+12)%12)).length;
+function place(ns){ // octave shift so it sits on the chart, near G4–G5
+  let best=null;
+  for(const s of[-24,-12,0,12,24]){
+    const v=ns.map(n=>n+s),out=v.filter(n=>n<62||n>85).length,mean=v.reduce((a,b)=>a+b,0)/v.length;
+    const sc=out*100+Math.abs(mean-75);
+    if(!best||sc<best.sc) best={sc,v};
+  }
+  return best.v;
+}
+function options(mel){
+  const c=mel.map(n=>n.midi);
+  const exact=place(c.map(n=>n+9));
+  let easy=null;
+  for(let k=0;k<12;k++){
+    const v=place(c.map(n=>n+k)),sc=awk(v)*10+Math.min(k,12-k);
+    if(!easy||sc<easy.sc) easy={sc,v,k};
+  }
+  return {exact:{v:exact,k:9},easy};
+}
+function fing(m){
+  let oct=false,label='',low=m;
+  if(m>=74&&m<=85){oct=true;low=m-12;}
+  if(m<62) return {keys:'111111',oct:false,label:'low '+NAMES[m%12].replace('#','♯')+' key'};
+  if(m>85) return {keys:'000000',oct:true,label:'palm keys'};
+  const f=FING[low%12];return {keys:f[0],oct,label:f[1]};
+}
+function dots(f){
+  let s='<svg viewBox="0 0 60 150" aria-hidden="true">';
+  if(f.oct) s+='<circle cx="12" cy="14" r="6" fill="currentColor"/>';
+  [...f.keys].forEach((k,i)=>{
+    const y=i<3?16+i*24:92+(i-3)*24;
+    s+=k==='1'?`<circle cx="34" cy="${y}" r="10" fill="currentColor"/>`:`<circle cx="34" cy="${y}" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/>`;
+  });
+  return s+'<line x1="14" y1="78" x2="54" y2="78" stroke="currentColor" stroke-width="2"/></svg>';
+}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nm=m=>NAMES[((m%12)+12)%12].replace('#','♯');
+let cur=[];
+function render(){
+  let mel;
+  try{mel=parse($('notes').value);$('err').textContent='';}
+  catch(e){$('err').textContent=e.message;return;}
+  if(!mel.length){$('cols').innerHTML='<p class="empty">Type some notes to see the sheet.</p>';return;}
+  const o=options(mel),pick=o[state.choice],lyr=$('lyr').value.trim().split(/\s+/);
+  const kName=k=>k===0?'same letters':(k===9?'up a major 6th':'shift '+k+' semitones');
+  $('opts').innerHTML=[['easy','Easiest on your chart',o.easy],['exact','Exact transposition',o.exact]].map(([id,t,x])=>{
+    const a=awk(x.v);
+    return `<button class="opt" data-c="${id}" aria-pressed="${state.choice===id}"><strong>${t}</strong><code>${x.v.map(nm).join(' ')}</code><small>${kName(x.k)} · ${a?a+' note'+(a>1?'s':'')+' off your chart':'every note on your chart'}${id==='exact'?' · matches the record':''}</small></button>`;
+  }).join('');
+  cur=pick.v.map((m,i)=>m+state.oct*12);
+  $('cols').innerHTML=cur.map((m,i)=>{const f=fing(m);return `<div class="col" id="c${i}"><div class="l">${nm(m)}</div>${dots(f)}<div class="x">${esc(f.label)}</div><div class="sg">${SARGAM[((m%12)+12)%12]}</div><div class="ly">${esc(lyr[i]||'')}</div></div>`;}).join('');
+  cur.hold=mel.map(n=>n.hold);
+  const sound=nm(cur[0]-9);
+  $('meta').textContent=`${$('song').value} · alto in E♭ · first note sounds as concert ${sound}`;
+  $('why').textContent=state.choice==='easy'
+    ?(o.easy.k===0?'Played solo, the key is yours to pick: playing the source letters as written keeps every note on your G-major chart, so no extra keys are needed. It sounds a sixth lower than the record, which is fine on your own.'
+      :'This key keeps the most notes on your chart. It won’t match the record, which only matters when playing along.')
+    :'Exact transposition matches the record, so you can play along. Brass labels show the extra keys it needs.';
+}
+let ctx=null;
+async function play(){
+  if(state.playing) return;
+  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();}catch(e){$('meta').textContent='Audio is not available in this browser.';return;}
+  state.playing=true;const beat=0.42;let t=ctx.currentTime+0.1;
+  cur.forEach((m,i)=>{
+    const d=beat*(cur.hold[i]?2:1),f=440*2**((m-9-69)/12);
+    const o=ctx.createOscillator(),o2=ctx.createOscillator(),g=ctx.createGain(),lp=ctx.createBiquadFilter();
+    o.type='sawtooth';o2.type='square';o.frequency.value=f;o2.frequency.value=f*1.003;
+    lp.type='lowpass';lp.frequency.value=1600;lp.Q.value=4;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.03);g.gain.setValueAtTime(.13,t+d*.75);g.gain.linearRampToValueAtTime(0,t+d*.95);
+    o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(ctx.destination);
+    o.start(t);o2.start(t);o.stop(t+d);o2.stop(t+d);
+    const ms=(t-ctx.currentTime)*1000;
+    setTimeout(()=>{document.querySelectorAll('.col.on').forEach(c=>c.classList.remove('on'));const c=$('c'+i);if(c)c.classList.add('on');},ms);
+    t+=d;
+  });
+  setTimeout(()=>{document.querySelectorAll('.col.on').forEach(c=>c.classList.remove('on'));state.playing=false;},(t-ctx.currentTime)*1000+100);
+}
+$('opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(!b)return;state.choice=b.dataset.c;state.oct=0;render();});
+$('notes').addEventListener('input',()=>{state.oct=0;render();});
+$('lyr').addEventListener('input',render);
+$('up').onclick=()=>{state.oct=Math.min(state.oct+1,1);render();};
+$('down').onclick=()=>{state.oct=Math.max(state.oct-1,-1);render();};
+$('play').onclick=play;
+$('sform').addEventListener('submit',e=>{e.preventDefault();const s=$('song').value.trim();
+  $('smsg').textContent=/rock you/i.test(s)?'Showing results for We Will Rock You.':'Automatic search for "'+s+'" comes in stage 3. For now, paste its notes in step 3.';
+  render();});
+render();
+}
+</script>

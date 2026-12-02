@@ -1,0 +1,11 @@
+{
+  "name": "sax-sheets",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alto sax practice sheets: transposed notes, fingering dots, sargam and lyric cues.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "start": "python -m http.server 8000"
+  }
+}

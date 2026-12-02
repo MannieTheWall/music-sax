@@ -1,0 +1,244 @@
+// Music logic for the alto sax sheet. Pure functions, no DOM: imported by the
+// page (js/app.js) and by the unit tests (test/music.test.js).
+//
+// Pitches are MIDI numbers (C4 = 60). "Written" means the note an alto sax
+// player reads; "concert" means piano/guitar pitch. Alto sounds a major sixth
+// below what is written, so written = concert + 9.
+
+export const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+export const ALTO_SHIFT = 9;
+export const MODES = ['concert', 'alto', 'sargam'];
+
+// Written range of the horn, as MIDI numbers.
+export const RANGE = {
+  low: 58,      // B♭3, lowest note on the horn
+  mainLow: 62,  // D4, lowest note with the six main keys
+  mainHigh: 85, // C♯6, highest note before the palm keys
+  high: 89,     // F6, top of the normal range
+};
+
+const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const G_MAJOR = new Set([7, 9, 11, 0, 2, 4, 6]);
+
+// Sargam as written on the chart: Sa = written G.
+export const CHART_SA = 7;
+const SARGAM_NAMES = ['Sa', 're', 'Re', 'ga', 'Ga', 'Ma', "Ma'", 'Pa', 'dha', 'Dha', 'ni', 'Ni'];
+const SARGAM_OFFSETS = Object.fromEntries(SARGAM_NAMES.map((n, i) => [n, i]));
+// Sa, Ma and Pa have no komal form, so lowercase is unambiguous for them.
+Object.assign(SARGAM_OFFSETS, { sa: 0, ma: 5, "ma'": 6, pa: 7 });
+
+// Six main keys (left hand top to bottom, then right hand top to bottom) and
+// the extra-key label, for written D4–C♯5 by pitch class. D5–C♯6 is the same
+// plus the octave key.
+const MAIN_FINGERING = {
+  2: ['111111', ''],
+  3: ['111111', '+ E♭ key (R pinky)'],
+  4: ['111110', ''],
+  5: ['111100', ''],
+  6: ['111010', 'middle finger'],
+  7: ['111000', ''],
+  8: ['111000', '+ G♯ key (L pinky)'],
+  9: ['110000', ''],
+  10: ['100000', 'bis key'],
+  11: ['100000', ''],
+  0: ['010000', ''],
+  1: ['000000', 'all open'],
+};
+const LOW_KEYS = {
+  58: 'low B♭ key (L pinky)',
+  59: 'low B key (L pinky)',
+  60: 'low C key (R pinky)',
+  61: 'low C♯ key (L pinky)',
+};
+const PALM_KEYS = {
+  86: 'palm key D',
+  87: 'palm keys D + E♭',
+  88: 'palm keys + side E',
+  89: 'palm keys + high F',
+};
+
+export const pc = (m) => ((m % 12) + 12) % 12;
+
+export function noteName(midi, withOctave = false) {
+  const n = NAMES[pc(midi)];
+  return withOctave ? n + (Math.floor(midi / 12) - 1) : n;
+}
+
+export class ParseError extends Error {
+  constructor(message, { token, index, start, end }) {
+    super(message);
+    this.name = 'ParseError';
+    this.token = token;
+    this.index = index; // 0-based position in the list of notes
+    this.start = start; // character offsets in the input text
+    this.end = end;
+  }
+}
+
+const accidental = (s) => (/[#♯]/.test(s) ? 1 : /[b♭]/.test(s) ? -1 : 0);
+
+/** Pitch class of a note name such as "G", "Bb" or "F#". */
+export function parsePitchClass(name) {
+  const m = String(name).trim().match(/^([A-Ga-g])([#b♯♭]?)$/);
+  if (!m) throw new Error(`"${name}" is not a note name. Use letters like G, F#, Bb.`);
+  return pc(LETTER_PC[m[1].toUpperCase()] + accidental(m[2]));
+}
+
+function tokenize(text) {
+  const out = [];
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(text))) out.push({ token: m[0], start: m.index, end: m.index + m[0].length });
+  return out;
+}
+
+// Without an octave number, a note goes to the pitch closest to the note
+// before it (down on a tie). The first note goes between F4 and E5.
+function nearest(prev, p) {
+  if (prev == null) return 60 + p + (p < 5 ? 12 : 0);
+  let m = prev - pc(prev - p);
+  if (prev - m > 6) m += 12;
+  return m;
+}
+
+/**
+ * Read a line of notes. Returns [{midi, hold, token, start, end}], with midi
+ * in the input's own pitch: concert for mode "concert", written for "alto"
+ * and "sargam". A trailing "_" holds the note for two beats.
+ */
+export function parse(text, { mode = 'concert', sa = 'G' } = {}) {
+  if (!MODES.includes(mode)) throw new Error(`Unknown mode "${mode}".`);
+  const saPc = mode === 'sargam' ? parsePitchClass(sa) : 0;
+  const notes = [];
+  let prev = null;
+  tokenize(String(text ?? '')).forEach(({ token, start, end }, index) => {
+    const hold = token.endsWith('_');
+    const body = hold ? token.slice(0, -1) : token;
+    const where = { token, index, start, end };
+    let midi;
+    if (mode === 'sargam') {
+      const off = SARGAM_OFFSETS[body.replace('’', "'")];
+      if (off === undefined) {
+        throw new ParseError(
+          `Could not read "${token}" (note ${index + 1}). Use Sa Re Ga Ma Pa Dha Ni, lowercase re ga dha ni for komal, Ma' for tivra.`,
+          where,
+        );
+      }
+      midi = nearest(prev, pc(saPc + off));
+    } else {
+      const m = body.match(/^([A-Ga-g])([#b♯♭]?)(\d)?$/);
+      if (!m) {
+        throw new ParseError(`Could not read "${token}" (note ${index + 1}). Use letters like G, F#, Bb.`, where);
+      }
+      const p = LETTER_PC[m[1].toUpperCase()] + accidental(m[2]);
+      midi = m[3] !== undefined ? 12 * (Number(m[3]) + 1) + p : nearest(prev, pc(p));
+    }
+    notes.push({ midi, hold, token, start, end });
+    prev = midi;
+  });
+  return notes;
+}
+
+/** Concert pitch to written alto pitch, before octave placement. */
+export const transpose = (midi) => midi + ALTO_SHIFT;
+
+/**
+ * Move a melody by whole octaves so it sits on the horn: nothing outside
+ * B♭3–F6 if possible, then as little as possible outside D4–C♯6, then
+ * centred near D♯5.
+ */
+export function placeOctave(midis) {
+  if (!midis.length) return { notes: [], shift: 0 };
+  let best = null;
+  for (let shift = -36; shift <= 36; shift += 12) {
+    const v = midis.map((n) => n + shift);
+    const out = v.filter((n) => n < RANGE.low || n > RANGE.high).length;
+    const edge = v.filter((n) => n < RANGE.mainLow || n > RANGE.mainHigh).length;
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    const score = out * 1000 + edge * 100 + Math.abs(mean - 75);
+    if (!best || score < best.score) best = { score, notes: v, shift };
+  }
+  return { notes: best.notes, shift: best.shift };
+}
+
+/** Notes that are not in written G major, so need an extra key. */
+export const countOffChart = (midis) => midis.filter((m) => !G_MAJOR.has(pc(m))).length;
+
+/**
+ * Fingering for a written note:
+ * {keys: '111000', octave: bool, extra: label, zone: 'low'|'main'|'palm'|'out', harder: bool}
+ */
+export function fingering(midi) {
+  if (midi < RANGE.low || midi > RANGE.high) {
+    return { keys: '000000', octave: false, extra: 'out of range (B♭3–F6)', zone: 'out', harder: true };
+  }
+  if (midi < RANGE.mainLow) {
+    return { keys: '111111', octave: false, extra: LOW_KEYS[midi], zone: 'low', harder: false };
+  }
+  if (midi > RANGE.mainHigh) {
+    return { keys: '000000', octave: true, extra: PALM_KEYS[midi], zone: 'palm', harder: true };
+  }
+  const [keys, extra] = MAIN_FINGERING[pc(midi)];
+  return { keys, octave: midi >= RANGE.mainLow + 12, extra, zone: 'main', harder: false };
+}
+
+/** Sargam name of a written note, with the chart's Sa = written G. */
+export const sargam = (midi) => SARGAM_NAMES[pc(midi - CHART_SA)];
+
+/**
+ * The two key choices for a melody (source pitches from parse):
+ * exact = alto transposition of concert input, or the notes as typed for
+ * alto/sargam input; easy = the shift with fewest notes off the G-major
+ * chart, preferring the smallest shift.
+ */
+export function keyOptions(sourceMidis, mode = 'concert') {
+  const make = (k) => {
+    const { notes } = placeOctave(sourceMidis.map((n) => n + k));
+    return { k, notes, offChart: countOffChart(notes) };
+  };
+  const exact = make(mode === 'concert' ? ALTO_SHIFT : 0);
+  let easy = null;
+  let easyScore = Infinity;
+  for (let k = 0; k < 12; k++) {
+    const o = make(k);
+    const score = o.offChart * 10 + Math.min(k, 12 - k);
+    if (score < easyScore) {
+      easy = o;
+      easyScore = score;
+    }
+  }
+  return { exact, easy };
+}
+
+/**
+ * Everything the sheet shows, from a song ({notes, lyrics, mode, sa}) and the
+ * view settings ({choice: 'easy'|'exact', octave: whole octaves up/down}).
+ * Throws ParseError for unreadable notes.
+ */
+export function buildSheet(song, { choice = 'easy', octave = 0 } = {}) {
+  const { notes: text = '', lyrics = '', mode = 'concert', sa = 'G' } = song;
+  const parsed = parse(text, { mode, sa });
+  const words = String(lyrics).trim() ? String(lyrics).trim().split(/\s+/) : [];
+  if (!parsed.length) return { notes: [], options: null, summary: null };
+  const options = keyOptions(parsed.map((n) => n.midi), mode);
+  const pick = options[choice] ?? options.easy;
+  const notes = pick.notes.map((m, i) => {
+    const midi = m + 12 * octave;
+    return {
+      midi,
+      name: noteName(midi),
+      hold: parsed[i].hold,
+      fingering: fingering(midi),
+      sargam: sargam(midi),
+      lyric: words[i] ?? '',
+      sounding: midi - ALTO_SHIFT,
+    };
+  });
+  const summary = {
+    offChart: countOffChart(notes.map((n) => n.midi)),
+    harder: notes.filter((n) => n.fingering.zone === 'palm').length,
+    outOfRange: notes.filter((n) => n.fingering.zone === 'out').length,
+    lyricDiff: words.length - notes.length,
+  };
+  return { notes, options, summary };
+}
