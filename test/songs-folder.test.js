@@ -123,3 +123,40 @@ describe('readSongsFolder', () => {
     }
   });
 });
+
+describe('Vande Mataram (slow, from Manjul\'s hand-written A-major sheet, alto letters)', () => {
+  // [lyric group, written notes] as on the sheet.
+  const groups = [
+    ['Van', 'A4'], ['De', 'B4'], ['Mataram', 'D5 E5 D5 E5 D5 E5 G#5 A5 G#5 A5'],
+    ['Suja', 'A5 B5'], ['lam', 'G#5 F#5 E5'], ['Suf', 'E5 F#5 D5'], ['lam', 'C#5 B4'],
+    ['Mal', 'B4 E5'], ['Yaj', 'D5 D5'], ['Shi', 'D5 C#5'], ['Ta', 'B4 C#5'], ['Lam', 'A4'],
+    ['Sha', 'A4'], ['Say', 'B4'], ['Samala', 'D5 E5 D5 E5'], ['Ma', 'E5 G5'], ['Taram', 'F#5 F#5 E5'],
+    ['Van', 'D5'], ['De', 'E5'], ['Maa', 'G#5 A5'], ['Taram', 'G#5 A5'],
+  ];
+  const expected = groups.flatMap(([word, notes]) =>
+    notes.split(' ').map((n, i) => ({ note: n.replace('#', '♯'), lyric: i === 0 ? word : '' })));
+  const entry = folder.songs.find((s) => s.song.title === 'Vande Mataram');
+
+  test('is in songs/ as alto letters', () => {
+    assert.ok(entry, 'songs/vande-mataram.json missing');
+    assert.equal(entry.file, 'vande-mataram.json');
+    assert.equal(entry.song.mode, 'alto');
+  });
+
+  test('exact key matches the sheet, with lyrics under the first note of each group', () => {
+    const sheet = buildSheet(entry.song);
+    assert.deepEqual(sheet.notes.map((n) => n.name + (Math.floor(n.midi / 12) - 1)), expected.map((e) => e.note));
+    assert.deepEqual(sheet.notes.map((n) => n.lyric), expected.map((e) => e.lyric));
+    assert.equal(sheet.summary.lyricDiff, 0);
+    assert.equal(sheet.summary.outOfRange, 0);
+    // G# is the only extra key in A major
+    assert.deepEqual([...new Set(sheet.notes.filter((n) => n.fingering.extra.startsWith('+')).map((n) => n.name))], ['G♯']);
+  });
+
+  test('easiest key moves it to G major with no extra keys', () => {
+    const sheet = buildSheet(entry.song, { choice: 'easy' });
+    assert.equal(sheet.notes.slice(0, 4).map((n) => n.name).join(' '), 'G A C D');
+    assert.deepEqual(sheet.notes.filter((n) => n.fingering.extra.startsWith('+')).map((n) => n.name), []);
+    assert.equal(sheet.summary.outOfRange + sheet.summary.harder, 0);
+  });
+});
