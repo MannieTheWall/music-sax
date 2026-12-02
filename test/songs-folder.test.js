@@ -160,3 +160,36 @@ describe('Vande Mataram (slow, from Manjul\'s hand-written A-major sheet, alto l
     assert.equal(sheet.summary.outOfRange + sheet.summary.harder, 0);
   });
 });
+
+describe('Saiyaara (title track, concert letters from online piano notes)', () => {
+  const entry = folder.songs.find((s) => s.song.title === 'Saiyaara');
+  const line = (sheet, from, to) => sheet.notes.slice(from, to).map((n) => n.name + (Math.floor(n.midi / 12) - 1)).join(' ');
+
+  test('is in songs/ as concert letters with a source', () => {
+    assert.ok(entry, 'songs/saiyaara.json missing');
+    assert.equal(entry.file, 'saiyaara.json');
+    assert.equal(entry.song.mode, 'concert');
+    assert.match(JSON.parse(readFileSync(join(SONGS_PATH, 'saiyaara.json'), 'utf8')).source, /https:\/\//);
+  });
+
+  test('exact key is the record (B major) with lyric cues lined up', () => {
+    const sheet = buildSheet(entry.song, { choice: 'exact' });
+    assert.equal(sheet.notes.length, 90);
+    // Concert D# D# D# B C# -> alto C C C G# A#
+    assert.equal(line(sheet, 0, 5), 'C5 C5 C5 G♯4 A♯4');
+    assert.equal(sheet.notes[0].lyric, 'Tu');
+    assert.equal(sheet.notes[44].lyric, 'Saiyaara');
+    assert.equal(sheet.summary.lyricDiff, 0);
+    assert.equal(sheet.summary.outOfRange, 0);
+  });
+
+  test('easiest key is G major: no extra keys, octave key only on high D', () => {
+    const sheet = buildSheet(entry.song);
+    assert.equal(line(sheet, 0, 5), 'B4 B4 B4 G4 A4');
+    assert.deepEqual([...new Set(sheet.notes.map((n) => n.name))].sort(), ['A', 'B', 'C', 'D', 'E', 'F♯', 'G']);
+    assert.deepEqual(sheet.notes.filter((n) => n.fingering.extra.startsWith('+')).map((n) => n.name), []);
+    assert.deepEqual(sheet.notes.filter((n) => n.fingering.octave).map((n) => n.name), ['D', 'D']);
+    assert.equal(sheet.summary.offChart + sheet.summary.outOfRange + sheet.summary.harder, 0);
+    assert.equal(sheet.notes.slice(0, 5).map((n) => n.sargam).join(' '), 'Ga Ga Ga Sa Re');
+  });
+});
