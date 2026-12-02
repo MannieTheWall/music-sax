@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parse, transpose, placeOctave, fingering, sargam, keyOptions, buildSheet,
+  parse, transpose, placeOctave, fitOctaves, fingering, sargam, keyOptions, buildSheet,
   noteName, parsePitchClass, countOffChart, ParseError, RANGE,
 } from '../js/music.js';
 
@@ -131,6 +131,45 @@ describe('octave placement', () => {
   });
   test('empty melody', () => {
     assert.deepEqual(placeOctave([]), { notes: [], shift: 0 });
+    assert.deepEqual(fitOctaves([]), []);
+  });
+});
+
+describe('octave fit for notes without octave numbers', () => {
+  const fit = (text, mode = 'alto', k = 0, pinned) =>
+    fitOctaves(parse(text, { mode }), k, { pinned }).map((x) => noteName(x, true)).join(' ');
+
+  test('prefers small steps', () => {
+    assert.equal(fit('G A B C D'), 'G4 A4 B4 C5 D5');
+    assert.equal(fit('E C'), 'E5 C5');
+  });
+  test('a leap goes the way that keeps the tune on the horn', () => {
+    // "Ae Watan Tere Liye, Dil Diya Hai": the nearest-note reading drifts
+    // from E4 down to C4 B3 A3 G3, below the horn; the fit keeps it on the main keys
+    const text = 'D B A G F G F E C B A G A A';
+    const nearest = parse(text, { mode: 'alto' }).map((n) => n.midi);
+    assert.ok(nearest.some((x) => fingering(x).zone === 'out'));
+    const s = fit(text);
+    assert.ok(s.split(' ').every((n) => fingering(m(n)).zone === 'main'), s);
+  });
+  test('the same tune an octave apart goes nearer the middle of the horn', () => {
+    assert.equal(fit('G F# E D E E'), 'G5 F♯5 E5 D5 E5 E5');
+  });
+  test('a scale over the whole main range stays in steps', () => {
+    assert.equal(fit('C B A G F E D C B A G F E D'), 'C6 B5 A5 G5 F5 E5 D5 C5 B4 A4 G4 F4 E4 D4');
+  });
+  test('octave numbers pin a note; with pinned exact they are kept as typed', () => {
+    assert.equal(fit('D4 F# A', 'alto', 0, 'exact'), 'D4 F♯4 A4');
+    assert.equal(fit('A F# D4', 'alto', 0, 'exact'), 'A4 F♯4 D4');
+  });
+  test('relative pins keep their octaves to each other, the tune may move', () => {
+    const s = fit('C2 E G C3', 'concert', 0, 'relative').split(' ');
+    assert.deepEqual(s.map((x) => x.slice(0, -1)), ['C', 'E', 'G', 'C']);
+    assert.equal(m(s[3]) - m(s[0]), 12);
+    assert.ok(s.every((x) => fingering(m(x)).zone !== 'out'));
+  });
+  test('concert notes are fitted after transposing', () => {
+    assert.equal(fit('G F# E D E E', 'concert', 9), 'E5 D♯5 C♯5 B4 C♯5 C♯5');
   });
 });
 

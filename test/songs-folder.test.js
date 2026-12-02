@@ -75,6 +75,25 @@ describe('Ae Watan (from the hand-written sheet, alto letters)', () => {
     assert.equal(sheet.summary.lyricDiff, 0);
   });
 
+  // The same notes typed without octave numbers.
+  const plainTokens = expected.map((e) => e.note[0]);
+  const plain = (pins = []) => buildSheet({
+    ...entry.song,
+    notes: plainTokens.map((t, i) => (pins.includes(i + 1) ? expected[i].note : t)).join(' '),
+  });
+
+  test('typed without octave numbers, every note stays on the six main keys', () => {
+    // Before the octave fit, "Dil Diya Hai" dropped to C4 B3 A3 G3, off the horn.
+    const s = plain();
+    assert.deepEqual(s.notes.filter((n) => n.fingering.zone !== 'main').map((n) => n.name), []);
+    assert.equal(s.notes.slice(0, 11).map((n) => n.midi).join(), sheet.notes.slice(0, 11).map((n) => n.midi).join());
+  });
+
+  test('pinning the octave at the four big leaps gives the chart exactly', () => {
+    // 12 = B4 (Watan), 31 = D4 (end of Denge), 32 = D5 and 35 = G4 (second Ae Watan)
+    assert.deepEqual(plain([12, 31, 32, 35]).notes.map((n) => n.midi), sheet.notes.map((n) => n.midi));
+  });
+
   test('sargam with Sa = written G', () => {
     assert.deepEqual(sheet.notes.slice(0, 10).map((n) => n.sargam),
       ['Ma', 'Ma', 'Ma', 'Ma', 'Pa', 'Ma', 'Pa', 'Ga', 'Re', 'Re']);

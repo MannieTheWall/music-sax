@@ -10,8 +10,14 @@ lyric cues. Plays the tune at real alto pitch and prints to A4. See
 - **Notes are written as**: concert letters (piano, guitar, most online
   notation), alto sax letters, or sargam with your chosen Sa.
 - Separate notes with spaces. Sharps and flats: `F#`, `Bb` (or `♯`, `♭`).
-  Add `_` after a note to hold it for two beats. Octave numbers such as `C4`
-  are optional.
+  Add `_` after a note to hold it for two beats.
+- **Octaves**: without octave numbers, the app picks octaves for the whole
+  tune: small steps, every note on the horn, no low or palm keys if it can
+  avoid them. Letters alone can't say whether a big leap goes up or down, so
+  where your chart leaps (say D4 up to D5), add octave numbers to those notes,
+  e.g. `E F D4 D5 B D G4`. In alto letters, a note with an octave number is
+  played exactly there and the rest follow it.
+- **Lyrics**: one word per note; `-` for a note with no word.
 - **Pick a key**: "Easiest on your chart" keeps the most notes on the written
   G-major chart; "Exact transposition" matches the record.
 - **Song library** has two parts:

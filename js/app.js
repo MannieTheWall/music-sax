@@ -81,7 +81,7 @@ function render() {
   $('notes').placeholder = PLACEHOLDERS[mode];
   $('noteslabel').textContent = {
     concert: 'Notes as piano or guitar plays them. Add _ to hold a note.',
-    alto: 'Notes as written for alto sax. Add _ to hold a note.',
+    alto: 'Notes as written for alto sax. Add _ to hold a note, an octave number (D5) to fix a note’s octave.',
     sargam: "Sargam: Sa Re Ga Ma Pa Dha Ni, komal re ga dha ni, tivra Ma'. Add _ to hold.",
   }[mode];
   $('sheettitle').textContent = song.title || 'Saxophone';

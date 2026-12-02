@@ -163,6 +163,79 @@ export function placeOctave(midis) {
   return { notes: best.notes, shift: best.shift };
 }
 
+// Costs for choosing octaves (fitOctaves). Small steps are cheapest; a leap
+// wider than a fifth costs extra; notes off the six main keys cost more and
+// notes the horn can't play cost the most. The other costs are whole numbers,
+// and centre is small enough that it can only break ties (e.g. the same tune
+// an octave higher or lower), towards the middle of the horn.
+const COST = { bigLeap: 3, lowOrPalm: 12, out: 100, centre: 0.0001 };
+const CENTRE = 75; // D♯5
+
+function placementCost(m) {
+  if (m < RANGE.low || m > RANGE.high) return COST.out;
+  if (m < RANGE.mainLow || m > RANGE.mainHigh) return COST.lowOrPalm;
+  return 0;
+}
+function leapCost(a, b) {
+  const d = Math.abs(a - b);
+  return d + (d > 7 ? COST.bigLeap : 0);
+}
+
+/**
+ * Choose an octave for each note of a melody, written for alto (source pitch
+ * + k). Notes typed with an octave number are pinned: with pinned = 'exact'
+ * they stay exactly as typed, otherwise they keep their octaves relative to
+ * each other and the whole melody may move by octaves. The other notes are
+ * free. Picks the cheapest whole line: small steps, and every note on the horn
+ * if it can be, so one leap can't drag the rest of the tune out of range.
+ * notes: [{midi, octaveGiven}] from parse. Returns written MIDI numbers.
+ */
+export function fitOctaves(notes, k = 0, { pinned = 'relative' } = {}) {
+  if (!notes.length) return [];
+  let best = null;
+  const shifts = pinned === 'exact' ? [0] : [-48, -36, -24, -12, 0, 12, 24, 36, 48];
+  for (const shift of shifts) {
+    // candidate pitches per note
+    const cands = notes.map((n) => {
+      if (n.octaveGiven) return [n.midi + k + shift];
+      const out = [];
+      for (let m = RANGE.low - 12 + pc(n.midi + k - RANGE.low); m <= RANGE.high + 12; m += 12) out.push(m);
+      return out;
+    });
+    // cheapest path through the candidates (Viterbi)
+    let cost = cands[0].map((m) => placementCost(m) + COST.centre * Math.abs(m - CENTRE));
+    const back = [];
+    for (let i = 1; i < cands.length; i++) {
+      const prev = cands[i - 1];
+      const from = [];
+      cost = cands[i].map((m) => {
+        let bestJ = 0;
+        let bestC = Infinity;
+        prev.forEach((p, j) => {
+          const c = cost[j] + leapCost(p, m);
+          if (c < bestC) {
+            bestC = c;
+            bestJ = j;
+          }
+        });
+        from.push(bestJ);
+        return bestC + placementCost(m) + COST.centre * Math.abs(m - CENTRE);
+      });
+      back.push(from);
+    }
+    let j = cost.indexOf(Math.min(...cost));
+    const total = cost[j];
+    if (best && total >= best.total) continue;
+    const path = [cands[cands.length - 1][j]];
+    for (let i = cands.length - 2; i >= 0; i--) {
+      j = back[i][j];
+      path.unshift(cands[i][j]);
+    }
+    best = { total, path };
+  }
+  return best.path;
+}
+
 /** Notes that are not in written G major, so need an extra key. */
 export const countOffChart = (midis) => midis.filter((m) => !G_MAJOR.has(pc(m))).length;
 
@@ -188,17 +261,22 @@ export function fingering(midi) {
 export const sargam = (midi) => SARGAM_NAMES[pc(midi - CHART_SA)];
 
 /**
- * The two key choices for a melody (source pitches from parse):
- * exact = alto transposition of concert input, or the notes as typed for
- * alto/sargam input; easy = the shift with fewest notes off the G-major
- * chart, preferring the smallest shift. With keepOctaves (alto letters
- * typed with octave numbers), the notes as typed are not moved.
+ * The two key choices for a melody (notes from parse, or plain MIDI numbers
+ * treated as exact pitches): exact = alto transposition of concert input, or
+ * the notes as typed for alto/sargam input; easy = the shift with fewest notes
+ * off the G-major chart, preferring the smallest shift. With keepOctaves
+ * (alto letters typed with octave numbers), the notes as typed are not moved.
  */
-export function keyOptions(sourceMidis, mode = 'concert', { keepOctaves = false } = {}) {
+export function keyOptions(source, mode = 'concert', { keepOctaves = false } = {}) {
+  const notes = source.map((n) => (typeof n === 'number' ? { midi: n, octaveGiven: true } : n));
+  const allGiven = notes.every((n) => n.octaveGiven);
   const make = (k) => {
-    if (k === 0 && keepOctaves) return { k, notes: [...sourceMidis], offChart: countOffChart(sourceMidis) };
-    const { notes } = placeOctave(sourceMidis.map((n) => n + k));
-    return { k, notes, offChart: countOffChart(notes) };
+    let placed;
+    if (allGiven && k === 0 && keepOctaves) placed = notes.map((n) => n.midi);
+    else if (allGiven) placed = placeOctave(notes.map((n) => n.midi + k)).notes;
+    // alto letters as typed: octave numbers mean exactly that note
+    else placed = fitOctaves(notes, k, { pinned: k === 0 && mode === 'alto' ? 'exact' : 'relative' });
+    return { k, notes: placed, offChart: countOffChart(placed) };
   };
   const exact = make(mode === 'concert' ? ALTO_SHIFT : 0);
   let easy = null;
@@ -230,7 +308,7 @@ export function buildSheet(song, { choice, octave = 0 } = {}) {
   const words = String(lyrics).trim() ? String(lyrics).trim().split(/\s+/) : [];
   if (!parsed.length) return { notes: [], options: null, summary: null };
   const keepOctaves = mode === 'alto' && parsed.every((n) => n.octaveGiven);
-  const options = keyOptions(parsed.map((n) => n.midi), mode, { keepOctaves });
+  const options = keyOptions(parsed, mode, { keepOctaves });
   const pick = options[choice] ?? options.easy;
   const notes = pick.notes.map((m, i) => {
     const midi = m + 12 * octave;
