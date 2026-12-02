@@ -1,18 +1,23 @@
 // Page wiring: reads the inputs, asks music.js for the sheet, draws it.
 
 import { buildSheet, noteName, NAMES, ParseError } from './music.js';
-import { createStore, exportLibrary, findConflicts, mergeSongs, parseLibraryFile } from './library.js';
+import {
+  createStore, createSharedCache, exportLibrary, findConflicts, loadSharedSongs, mergeSongs,
+  parseLibraryFile, songFileName, songFileText,
+} from './library.js';
 import { createPlayer } from './audio.js';
-import { BUILT_IN } from './songs.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const DRAFT_KEY = 'sax-sheets:draft';
 
 const store = createStore(localStorage);
+const sharedCache = createSharedCache(localStorage);
 const player = createPlayer();
 const view = { choice: 'easy', octave: 0 };
 let sheet = null;
+// Shared songs from the repo's songs/ folder; status: loading | ok | cached | failed
+const shared = { songs: [], status: 'loading', message: '' };
 
 // Sa choices, written alto notes, plain ASCII values so they save cleanly.
 const SA_VALUES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B'];
@@ -82,7 +87,8 @@ function render() {
     sargam: "Sargam: Sa Re Ga Ma Pa Dha Ni, komal re ga dha ni, tivra Ma'. Add _ to hold.",
   }[mode];
   $('sheettitle').textContent = song.title || 'Saxophone';
-  localStorage.setItem(DRAFT_KEY, JSON.stringify(song));
+  if (song.title || song.notes.trim()) localStorage.setItem(DRAFT_KEY, JSON.stringify(song));
+  else localStorage.removeItem(DRAFT_KEY);
 
   try {
     sheet = buildSheet(song, view);
@@ -145,24 +151,40 @@ function render() {
       : 'The notes exactly as you typed them for alto. Brass labels show the extra keys they need.');
 }
 
+const byTitle = (a, b) => a.title.localeCompare(b.title);
+const sameTitle = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 function renderLibrary() {
+  const status = {
+    loading: '<li class="empty">Loading shared songs…</li>',
+    failed: `<li class="empty err">${esc(shared.message)}</li>`,
+    cached: `<li class="empty">${esc(shared.message)}</li>`,
+  }[shared.status] ?? '';
+  const sharedItems = shared.songs.map((s, i) => `<li><button type="button" class="load" data-sh="${i}">${esc(s.title)}</button></li>`);
+  if (!shared.songs.length && shared.status === 'ok') sharedItems.push('<li class="empty">No songs in the songs/ folder yet.</li>');
+  $('shared').innerHTML = sharedItems.join('') + status;
+
   const saved = store.list();
-  const items = [
-    ...BUILT_IN.map((s, i) => `<li><button type="button" class="load" data-b="${i}">${esc(s.title)}<small>example</small></button></li>`),
-    ...saved.map((s, i) => `<li><button type="button" class="load" data-s="${i}">${esc(s.title)}</button><button type="button" class="del" data-d="${i}" aria-label="Delete ${esc(s.title)}">✕</button></li>`),
-  ];
-  if (!saved.length) items.push('<li class="empty">No saved songs yet.</li>');
+  const items = saved.map((s, i) => {
+    const edit = shared.songs.some((x) => sameTitle(x.title, s.title)) ? '<small>edited here</small>' : '';
+    return `<li><button type="button" class="load" data-s="${i}">${esc(s.title)}${edit}</button><button type="button" class="del" data-d="${i}" aria-label="Delete ${esc(s.title)}">✕</button></li>`;
+  });
+  if (!saved.length) items.push('<li class="empty">No songs saved on this device.</li>');
   $('lib').innerHTML = items.join('');
 }
 
 const libMsg = (t) => { $('libmsg').textContent = t; };
 
+$('shared').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-sh]');
+  if (b) setSong(shared.songs[+b.dataset.sh]);
+});
+
 $('lib').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const saved = store.list();
-  if (b.dataset.b !== undefined) setSong(BUILT_IN[+b.dataset.b]);
-  else if (b.dataset.s !== undefined) setSong(saved[+b.dataset.s]);
+  if (b.dataset.s !== undefined) setSong(saved[+b.dataset.s]);
   else if (b.dataset.d !== undefined) {
     const s = saved[+b.dataset.d];
     if (s && confirm(`Delete "${s.title}" from this browser?`)) {
@@ -180,14 +202,11 @@ $('save').onclick = () => {
     $('title').focus();
     return;
   }
-  if (BUILT_IN.some((s) => s.title.toLowerCase() === song.title.toLowerCase())) {
-    libMsg('That title is a built-in example. Use a different title to save your own version.');
-    return;
-  }
-  if (store.has(song.title) && !confirm(`Replace the saved song "${song.title}"?`)) return;
+  if (store.has(song.title) && !confirm(`Replace the song "${song.title}" saved on this device?`)) return;
   store.save(song);
   renderLibrary();
-  libMsg(`Saved "${song.title}".`);
+  const isShared = shared.songs.some((s) => sameTitle(s.title, song.title));
+  libMsg(`Saved "${song.title}" on this device.${isShared ? ' The shared copy in the repo is unchanged: download the song file to update it.' : ''}`);
 };
 
 $('new').onclick = () => {
@@ -195,18 +214,34 @@ $('new').onclick = () => {
   $('title').focus();
 };
 
+function downloadText(name, text) {
+  const blob = new Blob([text], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$('download').onclick = () => {
+  const song = currentSong();
+  if (!song.title) {
+    libMsg('Give the song a title first.');
+    $('title').focus();
+    return;
+  }
+  const name = songFileName(song.title);
+  downloadText(name, songFileText(song));
+  libMsg(`Downloaded ${name}. Put it in the repo's songs/ folder and add "${name}" to songs/index.json (or run npm run songs), then push.`);
+};
+
 $('export').onclick = () => {
   const songs = store.list();
   if (!songs.length) {
-    libMsg('Nothing to export yet: save a song first.');
+    libMsg('Nothing to export yet: save a song on this device first.');
     return;
   }
-  const blob = new Blob([exportLibrary(songs)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'sax-songs.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  downloadText('sax-songs.json', exportLibrary(songs));
   libMsg(`Exported ${plural(songs.length, 'song')}.`);
 };
 
@@ -277,5 +312,30 @@ try {
 } catch {
   // ignore a broken draft
 }
+const hasDraft = draft && typeof draft === 'object';
+if (hasDraft) setSong(draft);
+else render();
 renderLibrary();
-setSong(draft && typeof draft === 'object' ? draft : BUILT_IN[0]);
+
+loadSharedSongs(fetch)
+  .then(({ songs, errors }) => {
+    shared.songs = songs.sort(byTitle);
+    shared.status = 'ok';
+    sharedCache.set(shared.songs);
+    if (errors.length) libMsg(`Some shared song files could not be read: ${errors.join('; ')}.`);
+  })
+  .catch((err) => {
+    const cached = sharedCache.get();
+    if (cached) {
+      shared.songs = cached.sort(byTitle);
+      shared.status = 'cached';
+      shared.message = 'Offline: showing the shared songs from your last visit.';
+    } else {
+      shared.status = 'failed';
+      shared.message = `Shared songs not available: ${err.message}.`;
+    }
+  })
+  .finally(() => {
+    renderLibrary();
+    if (!hasDraft && shared.songs.length) setSong(shared.songs[0]);
+  });

@@ -47,6 +47,9 @@ textarea[aria-invalid=true]{border-color:var(--no)}
 .lib .load small{font-weight:400;color:var(--soft);margin-left:6px}
 .lib .del{background:transparent;color:var(--soft);border-color:var(--line);padding:0 12px}
 .lib .empty{color:var(--soft);font-size:14px}
+.lib .empty.err{color:var(--no)}
+.libhead{font-size:13px;margin:10px 0 6px}
+.libhead small{font-weight:400;color:var(--soft);margin-left:4px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .sheet{border:2.5px dashed var(--ink);border-radius:6px;padding:clamp(14px,2.5vw,28px)}
 .sheethead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
@@ -145,15 +148,19 @@ textarea[aria-invalid=true]{border-color:var(--no)}
 
       <section class="step">
         <h2><b>3</b>Song library</h2>
+        <h3 class="libhead">Shared songs <small>songs/ folder in the repo, on every device</small></h3>
+        <ul class="lib" id="shared"><li class="empty">Loading…</li></ul>
+        <h3 class="libhead">On this device <small>only in this browser</small></h3>
         <ul class="lib" id="lib"></ul>
         <div class="actions">
-          <button id="save" type="button">Save song</button>
+          <button id="save" type="button">Save on this device</button>
           <button class="ghost" id="new" type="button">New song</button>
+          <button class="ghost" id="download" type="button">Download song file</button>
           <button class="ghost" id="export" type="button">Export</button>
           <button class="ghost" id="import" type="button">Import</button>
           <input type="file" id="importfile" accept=".json,application/json" class="sr" tabindex="-1" aria-hidden="true">
         </div>
-        <p class="note" id="libmsg" role="status">Saved songs stay in this browser. Export a file to keep a copy or move them to another device.</p>
+        <p class="note" id="libmsg" role="status">To share a song with every device, download its song file and add it to the songs/ folder in the repo. Export and import move this device's songs as one file.</p>
       </section>
     </div>
   </div>

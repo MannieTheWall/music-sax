@@ -14,8 +14,40 @@ lyric cues. Plays the tune at real alto pitch and prints to A4. See
   are optional.
 - **Pick a key**: "Easiest on your chart" keeps the most notes on the written
   G-major chart; "Exact transposition" matches the record.
-- **Song library**: songs you save stay in this browser. Export writes a JSON
-  file you can import on another device.
+- **Song library** has two parts:
+  - **Shared songs** come from the `songs/` folder in this repo, so they show
+    on every device. The site remembers the last list it loaded, so it still
+    works offline.
+  - **On this device**: "Save on this device" keeps a song in this browser
+    only, for trying out edits. Export writes all of them to one JSON file and
+    Import reads it back, for example on another device.
+
+## Add a song to the shared library
+
+1. Enter the song in the app and press **Download song file**. You get a file
+   such as `ae-watan.json`:
+
+   ```json
+   {
+     "title": "Ae Watan",
+     "mode": "concert",
+     "sa": "G",
+     "notes": "G F# E D E E_",
+     "lyrics": "one word per note"
+   }
+   ```
+
+   `mode` is `concert`, `alto` or `sargam`; `sa` is only used for sargam.
+2. Put the file in the `songs/` folder.
+3. List it in `songs/index.json`. The site can't list a folder on GitHub
+   Pages, so it reads this file to know which songs exist. Either run
+   `npm run songs`, which rewrites the index from the folder and checks every
+   song, or add the file name to the list by hand.
+4. Commit and push. Pages republishes in a minute or two.
+
+Adding through github.com works too: **Add file → Upload files** in `songs/`,
+then edit `songs/index.json` to add the file name. `npm test` fails if a song
+file is broken or missing from the index.
 
 ## Run it locally
 
@@ -38,7 +70,7 @@ npm test
 
 (or `node --test test/`). Tests cover the transposition table, every
 fingering from B♭3 to F6, octave placement and range edges, parser errors,
-sargam, We Will Rock You, and the song library.
+sargam, We Will Rock You, the song library, and every file in `songs/`.
 
 ## Publish on GitHub Pages
 
@@ -53,5 +85,6 @@ step.
 - `js/library.js`: saved songs, export and import
 - `js/audio.js`: playback
 - `js/app.js`: page wiring
-- `js/songs.js`: built-in example songs
-- `test/`: unit tests
+- `songs/`: shared song library, one JSON file per song, listed in `songs/index.json`
+- `scripts/songs-index.js`: `npm run songs`, checks songs and rewrites the index
+- `test/`: unit tests, including a check of the real `songs/` folder
