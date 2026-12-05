@@ -193,3 +193,33 @@ describe('Saiyaara (title track, concert letters from online piano notes)', () =
     assert.equal(sheet.notes.slice(0, 5).map((n) => n.sargam).join(' '), 'Ga Ga Ga Sa Re');
   });
 });
+
+describe('Feliz Navidad (concert letters from online piano notes)', () => {
+  const entry = folder.songs.find((s) => s.song.title === 'Feliz Navidad');
+  const line = (sheet, from, to) => sheet.notes.slice(from, to).map((n) => n.name + (Math.floor(n.midi / 12) - 1)).join(' ');
+
+  test('is in songs/ as concert letters with a source', () => {
+    assert.ok(entry, 'songs/feliz-navidad.json missing');
+    assert.equal(entry.file, 'feliz-navidad.json');
+    assert.equal(entry.song.mode, 'concert');
+    assert.match(JSON.parse(readFileSync(join(SONGS_PATH, 'feliz-navidad.json'), 'utf8')).source, /https:\/\//);
+  });
+
+  test('exact key: concert G C B C A -> alto E A G# A F#, lyric cues lined up', () => {
+    const sheet = buildSheet(entry.song, { choice: 'exact' });
+    assert.equal(sheet.notes.length, 65);
+    assert.equal(line(sheet, 0, 5), 'E5 A5 G♯5 A5 F♯5');
+    assert.equal(sheet.notes[0].lyric, 'Feliz');
+    assert.equal(sheet.notes[25].lyric, 'I');
+    assert.equal(sheet.summary.lyricDiff, 0);
+    assert.equal(sheet.summary.outOfRange, 0);
+  });
+
+  test('easiest key is G major: no extra keys, one open C# passing note', () => {
+    const sheet = buildSheet(entry.song);
+    assert.equal(line(sheet, 0, 5), 'D5 G5 F♯5 G5 E5');
+    assert.deepEqual(sheet.notes.filter((n) => n.fingering.extra.startsWith('+')).map((n) => n.name), []);
+    assert.deepEqual(sheet.notes.filter((n) => n.name === 'C♯').length, 1);
+    assert.equal(sheet.summary.outOfRange + sheet.summary.harder, 0);
+  });
+});
