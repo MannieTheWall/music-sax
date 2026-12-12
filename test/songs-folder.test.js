@@ -223,3 +223,32 @@ describe('Feliz Navidad (concert letters from online piano notes)', () => {
     assert.equal(sheet.summary.outOfRange + sheet.summary.harder, 0);
   });
 });
+
+describe('Panchayat Theme (instrumental, concert letters from online keyboard notes and guitar tab)', () => {
+  const entry = folder.songs.find((s) => s.song.title === 'Panchayat Theme');
+  const line = (sheet, from, to) => sheet.notes.slice(from, to).map((n) => n.name + (Math.floor(n.midi / 12) - 1)).join(' ');
+
+  test('is in songs/ as concert letters with a source', () => {
+    assert.ok(entry, 'songs/panchayat-theme.json missing');
+    assert.equal(entry.file, 'panchayat-theme.json');
+    assert.equal(entry.song.mode, 'concert');
+    assert.match(JSON.parse(readFileSync(join(SONGS_PATH, 'panchayat-theme.json'), 'utf8')).source, /https:\/\//);
+  });
+
+  test('exact key: concert E D# E -> alto C# C C#, section cues lined up', () => {
+    const sheet = buildSheet(entry.song, { choice: 'exact' });
+    assert.equal(sheet.notes.length, 124);
+    assert.equal(line(sheet, 0, 3), 'C♯5 C5 C♯5');
+    assert.equal(sheet.notes[0].lyric, 'Intro');
+    assert.equal(sheet.notes[72].lyric, 'Theme');
+    assert.equal(sheet.summary.lyricDiff, 0);
+    assert.equal(sheet.summary.outOfRange, 0);
+  });
+
+  test('easiest key: opening is B A# B, extra keys only for the chromatic A# and G#', () => {
+    const sheet = buildSheet(entry.song);
+    assert.equal(line(sheet, 0, 3), 'B4 A♯4 B4');
+    assert.deepEqual([...new Set(sheet.notes.filter((n) => n.fingering.extra.startsWith('+') || n.name === 'A♯').map((n) => n.name))].sort(), ['A♯', 'G♯']);
+    assert.equal(sheet.summary.outOfRange + sheet.summary.harder, 0);
+  });
+});
